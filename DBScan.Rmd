@@ -1,0 +1,224 @@
+---
+title: "DBScan"
+author: "Sinta Dewi Rahmawati"
+date: "2025-12-08"
+output: html_document
+---
+
+```{r}
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(cluster)
+library(reshape2)
+```
+
+```{r}
+data <- read.csv("RFM_customer.csv")
+data
+```
+
+DATA PREPOCESSING
+OUTLERS
+```{r}
+z_score_freq <- scale(data$frequency)
+z_score_rec <- scale(data$recency)
+z_score_mon <- scale(data$monetary)
+
+upper_bound <- 1
+lower_bound <- -1
+#Titik data yang memiliki Z-Score lebih besar dari 1 atau lebih kecil dari -1 dianggap sebagai outlier
+outliers_freq <- which(z_score_freq > upper_bound | z_score_freq < lower_bound)
+outliers_rec <- which(z_score_rec > upper_bound | z_score_rec < lower_bound)
+outliers_mon <- which(z_score_mon > upper_bound | z_score_mon < lower_bound)
+```
+
+```{r}
+all_outliers <- unique(c(outliers_freq, outliers_rec, outliers_mon))
+```
+
+```{r}
+data <- data[-all_outliers, ]
+data
+```
+
+Data preposesing berhenti sampai sini, dengan asumsi mencari kondisi persebaran data yang mendekati distribusi normal dan mengabaikan nilai outliers yang kemungkinan masih ada dengan dasar bahwa metode DBScan tidak sensitif terhadap outliers dan dapat memisahkan titik outliers pada klaster data.
+
+
+CLUSTERING #DBSCAN
+Salah satu keunggulan utama DBScan adalah kemampuannya untuk menangani data dengan noise dan menemukan cluster dengan bentuk yang arbitrer.
+```{r}
+library(dbscan)
+library(factoextra)
+```
+
+```{r}
+data_scaled <- scale(data[, -1])  #mengabaikan kolom customer_id
+```
+
+lakukan percobaan mencari nilai nilai minPts dan Eps (epsilon)
+```{r}
+par(mfrow = c(3, 2))
+for (k in c(4, 5, 6, 8, 10, 20)) {
+  kNNdistplot(data_scaled, k = k)
+  title(paste("k =", k))
+  abline(h = 0.5, col = "red")
+}
+par(mfrow = c(1, 1))
+```
+nalisis Plot:
+    k = 4: Terlihat lonjakan yang signifikan di sekitar jarak 0.5.
+    k = 5: Lonjakan serupa terjadi di sekitar jarak 0.5.
+    k = 6: Lonjakan terjadi sedikit di atas 0.5.
+    k = 8: Lonjakan lebih jelas terjadi di sekitar jarak 0.5.
+    k = 10: Lonjakan mulai tampak di atas 0.5.
+    k = 20: Lonjakan lebih tinggi, sekitar jarak 1.0 atau lebih.
+Maka:
+Berdasarkan plot, nilai epsilon di sekitar 0.5 menjadi titik lonjakan yang konsisten untuk beberapa nilai k.
+Berdasarkan plot untuk k = 4, 5, dan 6, lonjakan terjadi di sekitar nilai yang sama, yaitu 0.5. Maka, nilai minPts yang baik kemungkinan berada dalam rentang 4 hingga 6.
+
+
+```{r}
+eps <- 0.5
+
+# Menerapkan DBScan
+for (minPts in 4:6) {
+  db <- dbscan(data_scaled, eps = eps, minPts = minPts)
+  
+  cat("minPts =", minPts, "\n")
+  print(db)
+  
+  # Menyiapkan data untuk plot
+  data_clustered <- data.frame(data_scaled)
+  data_clustered$cluster <- factor(db$cluster)
+  
+  # Plot hasil clustering
+  plot_title <- paste("DBScan with minPts =", minPts)
+  
+  p <- ggplot(data_clustered, aes(x = data_scaled[,1], y = data_scaled[,2], color = cluster)) +
+    geom_point() +
+    labs(title = plot_title, x = "Feature 1", y = "Feature 2") +
+    theme_minimal()
+  
+  print(p)
+}
+```
+Hasil Clustering:
+minPts = 4:
+    Jumlah cluster: 7
+    Jumlah noise points: 50
+minPts = 5:
+    Jumlah cluster: 6
+    Jumlah noise points: 64
+minPts = 6:
+    Jumlah cluster: 5
+    Jumlah noise points: 74
+    
+berdasarkan hasil, minPts = 5 tampaknya lebih seimbang  baik antara jumlah cluster dan noise points.  Dengan mengurangi jumlah cluster sedikit dibandingkan dengan minPts = 4, tetapi tidak meningkatkan jumlah noise points secara signifikan seperti minPts = 6.
+
+
+
+```{r}
+# Set epsilon value
+eps <- 0.5
+minPts <- 5
+```
+
+```{r}
+# Apply DBScan
+db <- dbscan(data_scaled, eps = eps, minPts = minPts)
+```
+
+```{r}
+# Print clustering results
+cat("minPts =", minPts, "\n")
+print(db)
+```
+Terdapat 64 titik outliers dengan 6 klaster yang didominasi pada klaster 2
+
+```{r}
+# Visualize clustering results
+fviz_cluster(db, data = data_scaled, geom = "point", stand = FALSE) +
+  ggtitle(paste("DBSCAN Clustering with eps =", eps, "and minPts =", minPts))
+```
+analisis
+```{r}
+# Menggabungkan hasil clustering dengan data asli
+data$cluster <- db$cluster
+```
+
+```{r}
+# Menghitung statistik deskriptif untuk setiap klaster
+library(dplyr)
+
+stat_summary <- data %>%
+  group_by(cluster) %>%
+  summarise(
+    count = n(),
+    mean_frequency = mean(frequency),
+    median_frequency = median(frequency),
+    sd_frequency = sd(frequency),
+    mean_recency = mean(recency),
+    median_recency = median(recency),
+    sd_recency = sd(recency),
+    mean_monetary = mean(monetary),
+    median_monetary = median(monetary),
+    sd_monetary = sd(monetary)
+  )
+
+print(stat_summary)
+
+```
+HASIL:
+Klaster 0 (Noise Points): Pelanggan dalam klaster ini memiliki frekuensi pembelian yang moderat dengan variasi yang cukup besar.
+Mereka memiliki nilai recency yang tinggi, menunjukkan jarak waktu yang cukup lama sejak pembelian terakhir.
+Nilai moneter rata-rata dan median yang tinggi menunjukkan bahwa meskipun jarang membeli, mereka cenderung melakukan pembelian besar.
+(OUTLIERS)
+
+Klaster 1:
+Pelanggan dalam klaster ini memiliki frekuensi pembelian yang rendah dan konsisten.
+Recency yang cukup tinggi menunjukkan jarak waktu yang relatif lama sejak pembelian terakhir.
+Nilai moneter rata-rata dan median menunjukkan bahwa pembelian mereka tidak terlalu besar.
+
+
+Klaster 2:
+Ini adalah klaster terbesar; yang mempunyai pelanggan dengan frekuensi pembelian sangat rendah dan konsisten.
+Recency yang tinggi menunjukkan jarak waktu yang lama sejak pembelian terakhir.
+Nilai moneter yang rendah menunjukkan bahwa pembelian mereka cenderung kecil.
+
+Klaster 3:
+Pelanggan dalam klaster ini memiliki frekuensi pembelian yang tinggi dan konsisten.
+Recency yang rendah menunjukkan bahwa mereka sering melakukan pembelian terakhir.
+Nilai moneter yang cukup tinggi menunjukkan bahwa mereka cenderung melakukan pembelian besar.
+
+Klaster 4:
+Pelanggan dalam klaster ini memiliki frekuensi pembelian yang sedang dan konsisten.
+Recency yang moderat menunjukkan bahwa mereka cukup sering melakukan pembelian terakhir.
+Nilai moneter yang tinggi menunjukkan bahwa pembelian mereka cenderung besar.
+
+Klaster 5:
+Pelanggan dalam klaster ini memiliki frekuensi pembelian yang sedang dan konsisten.
+Recency yang moderat menunjukkan bahwa mereka cukup sering melakukan pembelian terakhir.
+Nilai moneter yang sangat tinggi menunjukkan bahwa pembelian mereka sangat besar, menjadikan mereka pelanggan yang cukup loyal.
+
+Klaster 6:
+Pelanggan dalam klaster ini memiliki frekuensi pembelian yang tinggi dan konsisten.
+Recency yang rendah menunjukkan bahwa mereka sering melakukan pembelian terakhir.
+Nilai moneter yang sangat tinggi menunjukkan bahwa mereka cenderung melakukan pembelian besar (kemungkinan grosir).
+
+ANALISIS TAMBAHAN:
+Klaster 1 dan Klaster 2 memiliki frekuensi dan recency yang mirip, namun klaster 2 memiliki frekuensi yang lebih rendah. Ini menunjukkan pelanggan dengan kebiasaan pembelian yang hampir sama tetapi intensitas yang berbeda.
+
+Klaster 3 dan Klaster 6 memiliki frekuensi pembelian yang tinggi dan recency yang rendah, menunjukkan bahwa mereka sering bertransaksi. Perbedaan antara kedua klaster mungkin terletak pada besar nilai moneter dalam kebiasaan pembelian.
+
+Klaster 4 dan Klaster 5 memiliki frekuensi pembelian sedang dan recency moderat. Mereka adalah pelanggan yang cukup sering berbelanja tetapi tidak terlalu intensif. Hanya saja, Klaster 5 memiliki nilai moneter yang jauh lebih tinggi, menunjukkan bahwa mereka melakukan pembelian yang lebih besar meskipun jumlah mereka lebih sedikit.
+
+
+SIMPULAN:
+Pelanggan Aktif: Klaster 3 dan 6 adalah pelanggan yang sangat aktif dengan frekuensi pembelian tinggi dan recency rendah. Mereka cenderung melakukan pembelian besar.
+
+Pelanggan Moderat: Klaster 4 dan 5 adalah pelanggan dengan frekuensi pembelian sedang dan recency moderat. Mereka juga cenderung melakukan pembelian besar, terutama klaster 5.
+
+Pelanggan Jarang: Klaster 1 dan 2 memiliki frekuensi pembelian rendah dan recency tinggi, dengan nilai moneter yang relatif rendah.
+
+Noise Points: Klaster 0 adalah pelanggan yang tidak konsisten dan cenderung menjadi outliers, dengan frekuensi dan recency yang bervariasi serta nilai moneter yang sangat tinggi dan tidak menentu.

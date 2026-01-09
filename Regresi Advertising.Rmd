@@ -1,0 +1,80 @@
+---
+title: "Regresi Advertising"
+author: "Sinta"
+date: "2025-11-07"
+output: html_document
+---
+
+```{r}
+ads = read.csv('Advertising.csv')
+ads
+```
+
+```{r}
+View (Advertising)
+```
+
+#melihat isi dataset
+```{r}
+head(Advertising)
+```
+#kode yang digunakan untuk menghitung korelasi antar variabel
+#.is numeric dipakai untuk menarik nilai- nilai yang berniali numerik saja
+#korelasi itu -1 sampe 1. kalo 1 paling berhubungan.misal yang paling berhubungan denagn sales adalah tv karena dia poinnya paling deket dengan 1
+```{r}
+num_cols <- sapply(ads, is.numeric)
+cor_data <- cor(ads[, num_cols])
+cor_data
+```
+#agar matriks korelasi antar variabel di bagian sebelumnya dapat divisualisasikan maka dilakukan import library 'corrplot' sebagai  berikut:
+```{r}
+library(corrplot)
+```
+#kode untuk menampilkan matriks korelasi dengan visualiasi heatmap:
+#dari angka korelasi ini 1 mwnuju ke angka biru, 
+```{r}
+corrplot(cor_data, method='color')
+```
+#matriks korelasi juga dapat divisualisasikan dengan hetampa yang mengandung data sebagai berikut
+```{r}
+corrplot(cor_data, method='number', number.digits = 2)
+```
+#karena backgorundnya kamn warnanya putih, nah itu ga keliatan kalo tulisannya 0. makanya ditambahin background biar warnanta kebaca
+```{r}
+corrplot(cor_data, method='number', number.digits = 2, bg='#DDA0DD')
+```
+#lm([target] ~ [predictor/features], data = [data source])
+#Selanjutnya, dibuat model regresi linear untuk menemukan hubungan antara variabel 'sales' dengan variabel 'TV', dimana 'TV' berperan sebagai variabel yang digunakan untuk memprediksi variabel dependent 'Sales' dengan kode sebagi berikut:
+```{r}
+model1 <- lm(Sales ~ TV, data=ads)
+summary(model1)
+```
+#R Squared itu modelnya cocok apa engga, kalo RSquared mendekati 1, itu datanya cocok digunakan untuk model regresinya. 
+#P value mengecek apakah ada sebuah hubungan tentang TV dan Sales, kalo semisalkan p valuenya 1, penjualan sales ga ada hubungannya kalo menjual di advertising. itu kan p valuenya 2,2e-16. berratri disini ada hubungan yang erat
+#kalo korelasi kan itu datanya linear atau engga, lebih ka pattern. 
+
+```{r scatter-plot-linear-check, echo=TRUE}
+library(ggplot2)
+```
+
+#scatter plot dengan linear regresi untuk variabel tv dan sales
+```{r}
+ggplot(ads, aes(x = TV, y=Sales)) +
+  geom_point(color = 'blue') +
+  geom_smooth(method = "lm", color = "red", se = FALSE) +
+  labs(title = "Scatter Plot of TV Advertising vs. Sales",
+       x = "TV Advertising (x)",
+       y = "Sales (y)") +
+  theme_minimal()
+```
+#disini mendapati sebuah scatter plot dengan linear regresi yang positif. 
+
+
+
+#DATASET EVALS
+#eval digunakan untuk yang multiple, 
+```{r}
+model1 <- lm(Sales ~ TV+ radio + newspaper, data=ads)
+summary(model1)
+```
+#disini kan multiple ada banyak variabel ya, kiri dependent . dependnt cuma 1 ajaa pokoknya (contohnya aja, yang beda kan kalo multiple ada 3 variabel. itu contohnya aja)

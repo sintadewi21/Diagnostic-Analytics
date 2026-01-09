@@ -1,0 +1,146 @@
+---
+title: "Regresi Logistik Diabetes"
+author: "Sinta"
+date: "2025-11-07"
+output: html_document
+---
+
+```{r}
+install.packages("generalhoslem")
+install.packages("car")
+install.packages("pscl")
+install.packages("carData")
+install.packages("readr")
+```
+
+```{r}
+install.packages("pscl")
+```
+
+```{r}
+library(readr)
+library(generalhoslem)
+library(pscl)
+library(car)
+library(carData)
+```
+
+```{r}
+data <- read.csv('diabetes.csv')
+data
+```
+#variabel yang numerik. as.factor digunakan untuk 
+```{r}
+Y <- as.factor(data$Outcome)
+X1 <- data$Glucose
+X2 <- data$BloodPressure
+X3 <- data$BMI
+X4 <- data$DiabetesPedigreeFunction
+
+#masukkan variabel ke bentuk frame
+
+data_diabetes <- data.frame(X1, X2, X3, X4, Y)
+str(data_diabetes)
+data_diabetes
+```
+# bikin summarynya, biar tau maksimum datanya sampe mana, dll
+```{r}
+summary(data_diabetes)
+```
+#cek variasi dari setiap kolom dalam data frame. vairiasi u=ini untuk mengecek range datanya seberaapa luas. lebih ke persebaran datanya
+```{r}
+#menghitung variansi dari setiap kolom dalam data frame
+var_X1 <- var(data_diabetes$X1)
+var_X2 <- var(data_diabetes$X2)
+var_X3 <- var(data_diabetes$X3)
+var_X4 <- var(data_diabetes$X4)
+var_Y <- var(as.numeric(data_diabetes$Y))
+#Y ini adalah faktor, perlu diubah menjadi variansi
+
+#menampilkan hasil variansi
+cat("Variance of X1:", var_X1, "\n")
+cat("Variance of X2:", var_X2, "\n")
+cat("Variance of X3:", var_X3, "\n")
+cat("Variance of X4:", var_X4, "\n")
+cat("Variance of Y:", var_Y, "\n")
+```
+#variasi yang Y sangat kecil, apalagi X4. 
+
+#melihat pie chhart dari diabets yang teridentifikasi atau yang engga
+```{r}
+YES <- sum(data_diabetes$Y ==1)
+NO <- sum(data_diabetes$Y == 0)
+slices <- c(YES, NO)
+lbls <- c("Teridentifikasi", "Tidak teridentifikasi")
+lbls <- paste(lbls, slices)
+lbls <- paste(lbls)
+pie(slices, labels = lbls, col = rainbow(length(lbls)), main = "Pie Chart of Diabetes")
+```
+#variance inflation factor -> slaha satu aturan di gaus marcov kan data gabole multiapalah bjr?? variabel kan bergantung sendiri dan ga bergantung pada variabel lain. disini di cek, variabelnya itu beneran berhubungan atau engga sama variabel lain. disini dilihat juga satu persatu data, 
+```{r}
+#reg1
+reg1 <- lm(X1 ~ X2 + X3 + X4, data = data_diabetes)
+vif_values1 <- vif(reg1)
+print(vif_values1)
+
+#reg2
+reg2 <- lm(X2 ~ X1 + X3 + X4, data = data_diabetes)
+vif_values2 <- vif(reg2)
+print(vif_values2)
+
+#reg3
+reg3 <- lm(X3 ~ X1 + X2 + X4, data = data_diabetes)
+vif_values3 <- vif(reg3)
+print(vif_values3)
+
+#reg4
+reg4 <- lm(X4 ~ X1 + X2 + X3, data = data_diabetes)
+vif_values4 <- vif(reg4)
+print(vif_values4)
+```
+#kan muncul angka angka diaatas, bisa dilihat bahwa angkaanya menunjukkan 1, disini independent variabel itu ga terpengaruh dengan variabel dependent lainnya. jadi datanya sudah siap untuk di rergresi
+
+#lanjut ke regres logistik yang realnya, disini dilihat std of error dll nya itu gimana
+```{r}
+reglog <- glm(Y~X1+X2+X3+X4, family = binomial, data = data_diabetes)
+summary(reglog)
+```
+#estimate itu kalo misalkan X1 dia bakalan nambah di Y sebanyak  0.035512
+#Pr(>|z| -> peluang adanya noise dari data itu, makanya semakin sedikit semakin bagus, kan noise z score yang bagus itu dibawah 0.05
+
+#mengecek C-Square. soalnya ga bisa langsung cek, jadi pake function pseudo R square atau apa gitu
+```{r}
+pR2(reglog)
+qchisq(0.95,3)
+```
+
+```{r}
+R_square <- 1-(104.41/131.79)
+R_square
+```
+#mengeluarkan hasil prediksi dari estimate, dia tuh membandingkan dari yang sudah ditambahkan dengan yang belm, beta yang 70, OR_beta yaang30 
+```{r}
+beta <- coef(reglog)
+OR_beta <- exp(beta)
+cbind(beta, OR_beta)
+```
+
+#ada 444 yang gapunya diabetes, dan ternyata benar yang di data actual juga segitu. PELAJARI CONFUSION MATRIX
+```{r}
+yp_hat <- fitted(reglog)
+data_diabetes$yp_hat <- yp_hat
+data_diabetes
+
+class <- table(data_diabetes$Y, data_diabetes$yp_hat>0.5)
+class
+```
+
+#INI TADI BUAT APA GATAU AKU LUPA
+```{r}
+#uji hosmer-lemeshow untuk mengevaluasi kecocokan model regresi logistik
+hoslem_test <- generalhoslem :: logitgof(data_diabetes$Y, fitted(reglog))
+
+#menampilkan hasil uji
+print(hoslem_test)
+```
+

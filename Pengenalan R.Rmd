@@ -1,0 +1,102 @@
+---
+title: "Pengenalan R"
+author: "Sinta Dewi Rahmawati"
+date: "2025-11-17"
+output: html_document
+---
+
+```{r}
+install.packages("ggplot2")  # Untuk visualisasi data
+install.packages("dplyr")    # Untuk manipulasi data
+install.packages("tidyr")    # Untuk pembersihan data
+```
+
+```{r}
+library(ggplot2)  # Memuat pustaka ggplot2
+library(dplyr)    # Memuat pustaka dplyr
+library(tidyr)    # Memuat pustaka tidyr
+```
+
+```{r}
+ source("http://www.openintro.org/stat/data/arbuthnot.R")
+```
+
+## Menggunakan Import Data
+```{r}
+arbuthnot
+```
+
+```{r}
+data<-arbuthnot
+data
+```
+
+## Melihat dimensi data
+```{r}
+dim(data)
+```
+
+## Melihat nama kolom
+```{r}
+names(data)
+```
+
+#Some exploration
+## akses data di kolom tertentu
+```{r}
+data$boys
+```
+
+## Membuat tabel baru
+```{r}
+boys <- cbind(data$year, data$boys)
+colnames(boys) <- c("Year", "Boys")
+print(boys)
+```
+
+## Membuat grafik
+### Scatter Plot
+```{r}
+plot(x=data$year, y=data$boys)
+```
+
+### Line chart
+```{r}
+plot(x=data$year, y=data$boys, type="l")
+```
+
+## Perhitungan R
+### kalkulator sederhana
+```{r}
+1234*2345
+1234+2345
+```
+
+### Cara cepat
+-melihat keseluruhan data laki-laki dan perempuan setiap tahun
+```{r}
+data$boys+data$girls
+```
+
+- melihat ratio data laki-laki dan perempuan setiap tahun
+```{r}
+data$boys/data$girls
+```
+
+- melihat proporsi data laki-laki dan perempuan setiap tahun
+```{r}
+data$boys/(data$girls+data$boys)
+```
+
+- Perhitungan pembandingan
+```{r}
+data$boys > data$girls
+```
+
+## Membuat line chart tahun dengan total laki-laki dan perempuan setiap tahun
+```{r}
+plot(data$year, data$boys+data$girls, type="l")
+```
+
+
+

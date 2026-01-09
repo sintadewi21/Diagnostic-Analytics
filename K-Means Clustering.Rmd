@@ -1,0 +1,146 @@
+---
+title: "K-means"
+output: html_document
+date: "2025-11-31"
+---
+
+DATA PREPARATION
+```{r}
+#packege cluster : berisi fungsi inti untuk menjalankan berbagai algoritma clustering
+#packege factoextra : fungsi yang mudah digunakan dan bagus secara visual untuk mengekstrak dan memvisualisasikan hasil analisis multivariat termasuk Kmeans
+#install.packages("cluster")
+#install.packages("factoextra")
+```
+
+```{r}
+# Import Library
+library(cluster)    
+library(factoextra) 
+
+```
+
+
+
+```{r}
+#Load Dataset
+data <- read.csv("RFM_customer.csv")
+data
+```
+```{r}
+# Melihat Rangkuman nilai Statistik Dari Setiap Kolom pada dataframe
+summary(data)
+```
+
+```{r}
+# Pengecekan nilai null
+colSums(is.na(data))
+```
+
+
+```{r}
+library(ggplot2)
+
+# Membuat boxplot untuk setiap kolom menggunakan ggplot2
+boxplot_data <- reshape2::melt(data)
+
+ggplot(boxplot_data, aes(x = variable, y = value)) + 
+  geom_boxplot() +
+  labs(x = "Variable", y = "Value") +
+  facet_wrap(~variable, scales = "free") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+hasil : 
+cust_id : normal
+freq : Terdapat asimetri ekstrem (highly right-skewed)
+recency : Distribusi tampak lebih simetris atau sedikit miring ke kanan
+monetary : Terdapat asimetri ekstrem (highly right-skewed)
+
+#Data Cleaning
+```{r}
+# Hitung IQR untuk setiap kolom dalam dataset
+Q1 <- apply(data, 2, quantile, probs = 0.25)
+Q3 <- apply(data, 2, quantile, probs = 0.75)
+IQR <- Q3 - Q1
+
+# Tentukan batas atas dan batas bawah untuk setiap kolom
+upper <- Q3 + 1.5 * IQR
+lower <- Q1 - 1.5 * IQR
+
+# Hapus outlier dari setiap kolom dalam dataset
+cleaned_data <- data
+for (i in 1:ncol(data)) {
+  cleaned_data <- cleaned_data[cleaned_data[, i] >= lower[i] & cleaned_data[, i] <= upper[i], ]
+}
+
+# Tampilkan dataset yang telah dibersihkan dari outlier
+print(cleaned_data)
+
+```
+
+#Menentukan jumlah kluster
+```{r}
+#Seleksi Kolom untuk Clustering
+index<-data
+kluster <- index[1:4]
+kluster
+```
+```{r}
+#Standarisasi data -> cluster sensitif thd skala
+a <- scale(kluster)
+jarak <- get_dist(a)
+#fviz_dist(jarak, gradient=list(low="#00AFBB", 
+#                              mid="white", high="#FC4E07"))
+fviz_dist(jarak, gradient = list(low = "#00AFBB", mid = "white", high = "#FC4E07")) +
+  theme(axis.text.x = element_blank(), axis.text.y = element_blank())
+
+```
+Karena visualisasi jarak tidak jelas, langkah berikutnya dalam analisis diagnostik Anda harus menghitung WSS (Within-Cluster Sum of Squares) dan Silhouette Score untuk mendapatkan saran K yang optimal.
+
+
+```{r}
+#Menentukan jumlah kluster dengan elbow dan silhouette
+fviz_nbclust(kluster, kmeans, method = "wss")
+fviz_nbclust(kluster, kmeans, method="silhouette")
+```
+WSS : Berdasarkan visualisasi ini, nilai optimal K berada di sekitar K=3 atau K=4, karena setelah titik ini, penambahan kluster tidak memberikan pengurangan WSS yang substansial.
+Berdasarkan nilai Average Silhouette Width tertinggi, nilai optimal yang disarankan adalah K=2 DAN DILANJUT k=3 yaitu mendekati 1 jika bagus
+
+#PROSES CLUSTERING
+```{r}
+k3 <- kmeans(a, centers = 3, nstart = 25) 
+k3
+```
+Nilai 40.6% adalah cukup baik untuk segmentasi data nyata (seperti data pelanggan), tetapi tidak luar biasa tinggi.Sisanya (100% - 40.6% = 59.4%) adalah variasi yang tidak dijelaskan oleh perbedaan kluster (yaitu, variasi yang ada di dalam kluster itu sendiri, yang diukur oleh WSS).
+
+Cluster 1: Cluster dengan pengeluaran sedang (dilihat dari luas area cluster) dan memiliki frekuesi yang tinggi dengan cluster size 1090
+Cluster 2: Cluster dengan pengeluaran terbesar (dilihat dari luas area cluster) dan frekusi moderat sehingga cluster ini cocok menjadi pelanggan yang loyal dengan cluster size 513
+Cluster 3: Cluster dengan pengeluaran rendah dan frekuensi tinggi dengan cluster size 22
+```{r}
+fviz_cluster(k3, data=kluster) 
+```
+```{r}
+k2 <- kmeans(a, centers = 2, nstart = 25) 
+k2
+```
+
+Dari analisis diatas didapatkan jika pembagian dengan 3 cluster akan menghasilkan 1 cluster tanpa area sehingga, kita kembali menggunakan analisis elbow dan silhoette dengan hanya 2 kluster seperti berikut
+```{r}
+fviz_cluster(k2, data=kluster) 
+```
+Struktur Data: Hasil K=2 menunjukkan bahwa data Anda memiliki struktur bimodal yang sangat kuat: satu kluster besar yang merupakan kelompok "normal", dan satu kluster kecil yang merupakan kluster outlier ekstrem/VIP.
+Kualitas Kluster: Meskipun Silhouette Score merekomendasikan K=2, nilai 21.6% pada between_SS / total_SS sangat rendah dibandingkan hasil K=3 yang mencapai 40.6%. Ini mengindikasikan bahwa pembagian menjadi $K=2$ tidak menjelaskan variasi antar kelompok dengan baik, karena hampir 80% variasi data masih ada di dalam Kluster 1.
+
+```{r}
+k4 <- kmeans(a, centers = 4, nstart = 25) 
+k4
+```
+
+```{r}
+fviz_cluster(k4, data=kluster)
+```
+Kualitas Model: Nilai 55.1% menunjukkan bahwa K=4 adalah model yang paling baik dalam menjelaskan variasi dalam data Anda.
+Segmen,Nama Segmen,Karakteristik Utama,Strategi
+Kluster 2 (22), Bintang/VIP,"F & M sangat tinggi, R sangat rendah (Terbaik).",Penghargaan & Retensi Eksklusif.
+Kluster 1 (382), Berisiko Tinggi,"R sangat tinggi (Lama tidak aktif), F & M rendah.",Kampanye Reaktivasi Mendesak.
+Kluster 3 (640), Setia/Awal,"Pelanggan awal, aktif dan stabil.",Cross-selling & Loyalty Program.
+Kluster 4 (581), Baru Aktif/Terbaru,"Pelanggan baru, tetapi sudah aktif (R rendah).",Onboarding & Konversi Awal.
